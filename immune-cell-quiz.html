@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Which Cell Are You?</title>
+<style>
+  :root{
+    --ink:#08090d;
+    --ink2:#111420;
+    --panel:#14161f;
+    --line: rgba(238,240,245,0.12);
+    --paper:#eef0f5;
+    --paper-dim: rgba(238,240,245,0.58);
+    --paper-dimmer: rgba(238,240,245,0.36);
+
+    --c-microglia:#3ee8d8;
+    --c-oligo:#c4f042;
+    --c-effectorT:#ff4fa3;
+    --c-treg:#8b7fff;
+
+    --font-display: 'Futura', 'Century Gothic', 'Avenir Next', 'Segoe UI', sans-serif;
+    --font-body: 'Avenir Next', 'Segoe UI', Helvetica, Arial, sans-serif;
+    --font-mono: 'SF Mono', 'Consolas', 'Menlo', monospace;
+  }
+
+  *{ box-sizing:border-box; }
+
+  html,body{
+    margin:0; padding:0;
+    background:var(--ink);
+    color:var(--paper);
+    font-family:var(--font-body);
+    min-height:100%;
+  }
+
+  .stage{
+    position:relative;
+    min-height:100vh;
+    overflow:hidden;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding: 40px 20px;
+  }
+
+  .bg-blobs{ position:absolute; inset:0; z-index:0; overflow:hidden; }
+  .bg-blobs span{
+    position:absolute;
+    border-radius:50%;
+    filter: blur(50px);
+    opacity:0.14;
+    animation: drift 26s ease-in-out infinite;
+  }
+  .bg-blobs span:nth-child(1){ width:340px; height:340px; background:var(--c-microglia); top:-80px; left:-60px; animation-duration:30s; }
+  .bg-blobs span:nth-child(2){ width:260px; height:260px; background:var(--c-effectorT); bottom:-60px; right:-40px; animation-duration:24s; animation-delay:-6s;}
+  .bg-blobs span:nth-child(3){ width:220px; height:220px; background:var(--c-oligo); top:40%; right:10%; animation-duration:34s; animation-delay:-12s;}
+  .bg-blobs span:nth-child(4){ width:200px; height:200px; background:var(--c-treg); bottom:20%; left:8%; animation-duration:28s; animation-delay:-4s;}
+
+  @keyframes drift{
+    0%,100%{ transform: translate(0,0) scale(1); }
+    50%{ transform: translate(30px,-20px) scale(1.08); }
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .bg-blobs span{ animation:none; }
+  }
+
+  #app{
+    position:relative;
+    z-index:1;
+    width:100%;
+    max-width:640px;
+  }
+
+  .eyebrow{
+    font-family:var(--font-mono);
+    font-size:11px;
+    letter-spacing:0.18em;
+    text-transform:uppercase;
+    color: var(--paper-dim);
+    margin:0 0 14px 0;
+  }
+
+  .card{
+    background: var(--panel);
+    border:1px solid var(--line);
+    border-radius:18px;
+    padding:40px 36px;
+  }
+
+  @media (max-width:520px){
+    .card{ padding:28px 20px; }
+  }
+
+  h1{
+    font-family:var(--font-display);
+    font-weight:700;
+    font-size:clamp(26px,5vw,38px);
+    line-height:1.1;
+    margin:0 0 16px 0;
+    letter-spacing:-0.01em;
+  }
+
+  p.lede{
+    font-size:16px;
+    line-height:1.6;
+    color: var(--paper-dim);
+    margin:0 0 28px 0;
+    max-width:48ch;
+  }
+
+  .accentbar{
+    height:3px;
+    width:56px;
+    border-radius:2px;
+    background: linear-gradient(90deg, var(--c-microglia), var(--c-effectorT), var(--c-treg));
+    margin-bottom:22px;
+  }
+
+  button.primary{
+    font-family:var(--font-body);
+    font-weight:600;
+    font-size:15px;
+    color:var(--ink);
+    background: var(--paper);
+    border:none;
+    border-radius:999px;
+    padding:14px 30px;
+    cursor:pointer;
+    transition: transform 0.15s ease, background 0.15s ease;
+  }
+  button.primary:hover{ transform: translateY(-1px); background:#fff; }
+  button.primary:focus-visible{ outline: 2px solid var(--c-treg); outline-offset:3px; }
+
+  button.ghost{
+    font-family:var(--font-mono);
+    font-size:12px;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    color: var(--paper-dim);
+    background:transparent;
+    border:1px solid var(--line);
+    border-radius:999px;
+    padding:10px 20px;
+    cursor:pointer;
+    transition: border-color 0.15s ease, color 0.15s ease;
+  }
+  button.ghost:hover{ border-color: var(--paper-dim); color:var(--paper); }
+  button.ghost:focus-visible{ outline: 2px solid var(--c-treg); outline-offset:3px; }
+
+  .progress-row{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    margin-bottom:22px;
+  }
+  .progress-label{
+    font-family:var(--font-mono);
+    font-size:11px;
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+    color: var(--paper-dim);
+  }
+  .progress-track{
+    height:3px;
+    background: var(--line);
+    border-radius:2px;
+    overflow:hidden;
+    margin-bottom:30px;
+  }
+  .progress-fill{
+    height:100%;
+    background: var(--c-microglia);
+    transition: width 0.4s ease;
+  }
+
+  .question-text{
+    font-family:var(--font-display);
+    font-size:clamp(19px,3.4vw,24px);
+    font-weight:700;
+    line-height:1.28;
+    margin:0 0 24px 0;
+  }
+
+  .options{
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+  }
+
+  .option{
+    text-align:left;
+    font-family:var(--font-body);
+    font-size:15px;
+    line-height:1.4;
+    color: var(--paper);
+    background: var(--ink2);
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:16px 18px;
+    cursor:pointer;
+    transition: border-color 0.15s ease, background 0.15s ease, transform 0.1s ease;
+  }
+  .option:hover{ border-color: var(--paper-dimmer); background:#181b28; transform: translateX(2px); }
+  .option:focus-visible{ outline: 2px solid var(--c-treg); outline-offset:2px; }
+
+  .result-top{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    text-align:center;
+    margin-bottom:8px;
+  }
+
+  .dish{
+    position:relative;
+    width:220px;
+    height:220px;
+    border-radius:50%;
+    background: radial-gradient(circle at 50% 42%, #1a1d29 0%, #0c0e15 72%, #060709 100%);
+    border:1px solid var(--line);
+    box-shadow: inset 0 0 40px rgba(0,0,0,0.6);
+    margin-bottom:22px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  .dish svg{ width:78%; height:78%; }
+
+  .channel-tag{
+    font-family:var(--font-mono);
+    font-size:10.5px;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    color: var(--paper-dimmer);
+    margin-bottom:10px;
+  }
+
+  .result-name{
+    font-family:var(--font-display);
+    font-weight:700;
+    font-size:clamp(24px,5vw,32px);
+    margin:0 0 4px 0;
+  }
+
+  .result-tagline{
+    font-size:15px;
+    color: var(--paper-dim);
+    margin:0 0 22px 0;
+    font-style:italic;
+  }
+
+  .result-desc{
+    font-size:15.5px;
+    line-height:1.65;
+    color: var(--paper);
+    text-align:left;
+    margin:0 0 28px 0;
+  }
+
+  .stats{
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+    margin-bottom:30px;
+  }
+  .stat-row{
+    display:grid;
+    grid-template-columns: 84px 1fr 28px;
+    align-items:center;
+    gap:12px;
+  }
+  .stat-label{
+    font-family:var(--font-mono);
+    font-size:10.5px;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    color: var(--paper-dim);
+  }
+  .stat-track{
+    height:6px;
+    background: var(--line);
+    border-radius:3px;
+    overflow:hidden;
+  }
+  .stat-fill{ height:100%; border-radius:3px; }
+  .stat-num{
+    font-family:var(--font-mono);
+    font-size:11px;
+    color: var(--paper-dim);
+    text-align:right;
+  }
+
+  .result-actions{
+    display:flex;
+    gap:10px;
+    justify-content:center;
+    flex-wrap:wrap;
+  }
+</style>
+</head>
+<body>
+
+<div class="stage">
+  <div class="bg-blobs"><span></span><span></span><span></span><span></span></div>
+  <div id="app"></div>
+</div>
+
+<script>
+(function(){
+
+  var CELLS = {
+    microglia: {
+      name: "Microglia",
+      tagline: "The Resident Sentinel",
+      color: "var(--c-microglia)",
+      channel: "CH \u00b7 IBA1 / 488NM",
+      desc: "You never actually leave your post. You patrol constantly, sensing anything unusual before anyone else notices, and you respond fast \u2014 sometimes overzealously. You also quietly tidy up in the background, pruning what's no longer needed. The brain's own built-in immune cell, always on shift.",
+      stats: { speed:6, aggression:5, memory:4, social:6 },
+      art: { body:"circle", receptor:"microglia-branch", count:7, granules:3 }
+    },
+    oligo: {
+      name: "Oligodendrocyte",
+      tagline: "The Insulator",
+      color: "var(--c-oligo)",
+      channel: "CH \u00b7 MBP / 594NM",
+      desc: "You're not here to fight \u2014 you're here to make everything else work. You wrap around neurons, insulating them so signals travel fast and clean. Quiet, structural, and completely load-bearing: nothing runs smoothly without you, even if nobody at the poster session is talking about you.",
+      stats: { speed:1, aggression:0, memory:2, social:4 },
+      art: { body:"circle", receptor:"myelin", count:4, granules:0 }
+    },
+    effectorT: {
+      name: "Effector T-cell",
+      tagline: "The Frontline Attacker",
+      color: "var(--c-effectorT)",
+      channel: "CH \u00b7 CD8 / 647NM",
+      desc: "You show up ready to fight, and you fight hard. Once you've been shown the target, you go straight for it \u2014 no hesitation, no half-measures. Intense, effective, and a little exhausting to be around 24/7, which is exactly why the immune system needs something to eventually rein you in.",
+      stats: { speed:8, aggression:9, memory:5, social:3 },
+      art: { body:"circle", receptor:"ruffled", count:6, granules:5 }
+    },
+    treg: {
+      name: "Regulatory T-cell",
+      tagline: "The Peacekeeper",
+      color: "var(--c-treg)",
+      channel: "CH \u00b7 FOXP3 / 405NM",
+      desc: "You're the reason the room doesn't catch fire. You quietly dial down the aggression when things run too hot, keep the whole system in balance, and prevent friendly fire. Calm, diplomatic, and quietly the only reason your effector T-cell colleagues haven't caused an international incident.",
+      stats: { speed:4, aggression:1, memory:5, social:9 },
+      art: { body:"circle", receptor:"ruffled-soft", count:3, granules:0 }
+    }
+  };
+
+  var ORDER = ["microglia","oligo","effectorT","treg"];
+
+  var QUESTIONS = [
+    {
+      q: "Pick your conference coffee-break order.",
+      opts: [
+        "A Wiener Melange \u2014 similar to a cappuccino \u2014 something to sip while you keep an eye on the whole room.",
+        "A slice of Sachertorte \u2014 chocolate apricot sponge cake \u2014 rich, layered, holds everything together.",
+        "A double espresso. No time to sit down.",
+        "A calming Kr\u00e4utertee \u2014 herbal tea \u2014 to keep the table from getting too heated."
+      ]
+    },
+    {
+      q: "It's Monday morning and registration just opened. What's your first move?",
+      opts: [
+        "Do a full lap of the venue before anyone else even arrives.",
+        "Quietly sort your badge and schedule so nothing goes wrong later.",
+        "Head straight for whichever talk sounds the most controversial.",
+        "Check in with your co-authors to make sure everyone's calm and synced up."
+      ]
+    },
+    {
+      q: "Your poster-session strategy?",
+      opts: [
+        "Continuously patrol every aisle, alert to anything unusual.",
+        "Stick with a couple of posters, go deep, build real connections.",
+        "Challenge the first weak claim you spot, directly and immediately.",
+        "Smooth over the argument that's about to break out at poster 42."
+      ]
+    },
+    {
+      q: "Your role in the research group, honestly?",
+      opts: [
+        "The one who notices something's off before anyone says a word.",
+        "The one who quietly keeps the whole operation running.",
+        "The one who tackles the hardest problem head-on.",
+        "The one who steps in the moment tempers start to flare."
+      ]
+    },
+    {
+      q: "Your ideal day off, somewhere in Austria?",
+      opts: [
+        "Hiking the Alps, scanning the whole landscape as you go.",
+        "A slow afternoon in a Viennese coffeehouse, wrapped in a blanket.",
+        "An intense ski run straight down the mountain, no stops.",
+        "A calm boat ride on a lake, keeping the whole group relaxed."
+      ]
+    },
+    {
+      q: "Pick a European city break.",
+      opts: [
+        "Berlin \u2014 always something new to keep watch over.",
+        "Ljubljana \u2014 quiet, compact, everything fits together nicely.",
+        "Amsterdam \u2014 fast-paced, straight to the point.",
+        "Copenhagen \u2014 relaxed, calm, everyone gets along."
+      ]
+    },
+    {
+      q: "At the conference dinner, you're most likely to be...",
+      opts: [
+        "Circulating the room, keeping tabs on every conversation.",
+        "Quietly enjoying dinner and contributing every now and then to conversation at the table.",
+        "Deep in a heated debate about someone's data.",
+        "The one smoothing over that heated debate before it gets awkward."
+      ]
+    }
+  ];
+
+  var state = { screen:"intro", index:0, scores:{} };
+  ORDER.forEach(function(k){ state.scores[k]=0; });
+
+  var app = document.getElementById("app");
+
+  function render(){
+    if(state.screen==="intro") renderIntro();
+    else if(state.screen==="quiz") renderQuiz();
+    else renderResult();
+  }
+
+  function renderIntro(){
+    app.innerHTML =
+      '<div class="card">'+
+        '<div class="eyebrow">Neuroimmunology \u00b7 Plenary Panel \u00b7 Austria</div>'+
+        '<div class="accentbar"></div>'+
+        '<h1>Which cell are you?</h1>'+
+        '<p class="lede">Quick questions about coffee orders, poster sessions, and a day off in Austria \u2014 to find out whether you\'re a microglia, an oligodendrocyte, an effector T-cell, or a regulatory T-cell.</p>'+
+        '<button class="primary" id="startBtn">Start the panel</button>'+
+      '</div>';
+    document.getElementById("startBtn").onclick = function(){
+      state.screen="quiz"; state.index=0; render();
+    };
+  }
+
+  function renderQuiz(){
+    var q = QUESTIONS[state.index];
+    var pct = Math.round((state.index / QUESTIONS.length) * 100);
+    var html = '<div class="card">';
+    html += '<div class="progress-row"><span class="progress-label">Specimen ' + String(state.index+1).padStart(2,"0") + ' / ' + String(QUESTIONS.length).padStart(2,"0") + '</span><span class="progress-label">' + pct + '%</span></div>';
+    html += '<div class="progress-track"><div class="progress-fill" style="width:'+pct+'%"></div></div>';
+    html += '<div class="question-text">' + q.q + '</div>';
+    html += '<div class="options">';
+    q.opts.forEach(function(opt, i){
+      html += '<button class="option" data-cell="'+ORDER[i]+'">'+opt+'</button>';
+    });
+    html += '</div></div>';
+    app.innerHTML = html;
+
+    var buttons = app.querySelectorAll(".option");
+    buttons.forEach(function(btn){
+      btn.onclick = function(){
+        var cell = btn.getAttribute("data-cell");
+        state.scores[cell] += 1;
+        if(state.index < QUESTIONS.length - 1){
+          state.index += 1;
+          render();
+        } else {
+          state.screen = "result";
+          render();
+        }
+      };
+    });
+  }
+
+  function topCell(){
+    var best = ORDER[0];
+    ORDER.forEach(function(k){
+      if(state.scores[k] > state.scores[best]) best = k;
+    });
+    return best;
+  }
+
+  function renderResult(){
+    var key = topCell();
+    var cell = CELLS[key];
+    var html = '<div class="card">';
+    html += '<div class="result-top">';
+    html += '<div class="channel-tag">'+cell.channel+'</div>';
+    html += '<div class="dish">'+cellSVG(cell)+'</div>';
+    html += '<h2 class="result-name">'+cell.name+'</h2>';
+    html += '<p class="result-tagline">'+cell.tagline+'</p>';
+    html += '</div>';
+    html += '<p class="result-desc">'+cell.desc+'</p>';
+    html += '<div class="stats">';
+    html += statRow("Speed", cell.stats.speed, cell.color);
+    html += statRow("Aggression", cell.stats.aggression, cell.color);
+    html += statRow("Memory", cell.stats.memory, cell.color);
+    html += statRow("Social", cell.stats.social, cell.color);
+    html += '</div>';
+    html += '<div class="result-actions">';
+    html += '<button class="ghost" id="retakeBtn">Retake the panel</button>';
+    html += '</div>';
+    html += '</div>';
+    app.innerHTML = html;
+
+    document.getElementById("retakeBtn").onclick = function(){
+      state.screen="intro"; state.index=0;
+      ORDER.forEach(function(k){ state.scores[k]=0; });
+      render();
+    };
+  }
+
+  function statRow(label, value, color){
+    var pct = Math.min(100, value*10);
+    return '<div class="stat-row">'+
+      '<span class="stat-label">'+label+'</span>'+
+      '<div class="stat-track"><div class="stat-fill" style="width:'+pct+'%; background:'+color+'"></div></div>'+
+      '<span class="stat-num">'+value+'/10</span>'+
+    '</div>';
+  }
+
+  function seeded(seed){
+    var s = seed;
+    return function(){
+      s = (s*9301+49297) % 233280;
+      return s/233280;
+    };
+  }
+
+  function cellSVG(cell){
+    var fillVar = cell.color;
+    var art = cell.art;
+    var rnd = seeded(art.count + art.granules + 7);
+    var cx=100, cy=100, r=50;
+
+    var svg = '<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">';
+    svg += '<defs><radialGradient id="glow" cx="50%" cy="45%" r="60%">'+
+      '<stop offset="0%" stop-color="'+fillVar+'" stop-opacity="0.9"/>'+
+      '<stop offset="100%" stop-color="'+fillVar+'" stop-opacity="0.25"/>'+
+      '</radialGradient></defs>';
+
+    if(art.receptor === "microglia-branch"){
+      // small soma with multi-level, tree-like ramified processes
+      var somaR = 15;
+      svg += '<circle cx="'+cx+'" cy="'+cy+'" r="'+somaR+'" fill="url(#glow)" stroke="'+fillVar+'" stroke-width="1.5" opacity="0.95"/>';
+      var n = art.count;
+      for(var i=0;i<n;i++){
+        var a = (i/n)*Math.PI*2 + rnd()*0.4 - 0.2;
+        var len1 = 20 + rnd()*10;
+        var x0 = cx + somaR*Math.cos(a), y0 = cy + somaR*Math.sin(a);
+        var x1 = cx + (somaR+len1)*Math.cos(a), y1 = cy + (somaR+len1)*Math.sin(a);
+        svg += '<line x1="'+x0.toFixed(1)+'" y1="'+y0.toFixed(1)+'" x2="'+x1.toFixed(1)+'" y2="'+y1.toFixed(1)+'" stroke="'+fillVar+'" stroke-width="2.2" stroke-linecap="round" opacity="0.85"/>';
+        for(var s=0;s<2;s++){
+          var sa = a + (s===0 ? -0.55 : 0.55) + (rnd()*0.2-0.1);
+          var len2 = 12 + rnd()*8;
+          var x2 = x1 + len2*Math.cos(sa), y2 = y1 + len2*Math.sin(sa);
+          svg += '<line x1="'+x1.toFixed(1)+'" y1="'+y1.toFixed(1)+'" x2="'+x2.toFixed(1)+'" y2="'+y2.toFixed(1)+'" stroke="'+fillVar+'" stroke-width="1.6" stroke-linecap="round" opacity="0.78"/>';
+          if(rnd() > 0.3){
+            var ta = sa + (rnd()*0.7-0.35);
+            var len3 = 7 + rnd()*5;
+            var x3 = x2 + len3*Math.cos(ta), y3 = y2 + len3*Math.sin(ta);
+            svg += '<line x1="'+x2.toFixed(1)+'" y1="'+y2.toFixed(1)+'" x2="'+x3.toFixed(1)+'" y2="'+y3.toFixed(1)+'" stroke="'+fillVar+'" stroke-width="1.1" stroke-linecap="round" opacity="0.7"/>';
+          }
+        }
+      }
+      for(var gg1=0; gg1<art.granules; gg1++){
+        var ga1 = rnd()*Math.PI*2, gr1 = rnd()*(somaR-4);
+        svg += '<circle cx="'+(cx+gr1*Math.cos(ga1)).toFixed(1)+'" cy="'+(cy+gr1*Math.sin(ga1)).toFixed(1)+'" r="'+(1.4+rnd()*1.4).toFixed(1)+'" fill="'+fillVar+'" opacity="0.6"/>';
+      }
+    } else if(art.receptor === "myelin"){
+      // small stellate soma wrapping myelin "sausage" segments along axon spokes
+      var somaR = 13;
+      var segN = art.count;
+      for(var m=0; m<segN; m++){
+        var am = (m/segN)*Math.PI*2 + 0.35 + rnd()*0.1;
+        var segR = 66 + rnd()*8;
+        var sx = cx + segR*Math.cos(am), sy = cy + segR*Math.sin(am);
+        var ax1x = cx + (segR-24)*Math.cos(am), ax1y = cy + (segR-24)*Math.sin(am);
+        var ax2x = cx + (segR+24)*Math.cos(am), ax2y = cy + (segR+24)*Math.sin(am);
+        svg += '<line x1="'+ax1x.toFixed(1)+'" y1="'+ax1y.toFixed(1)+'" x2="'+ax2x.toFixed(1)+'" y2="'+ax2y.toFixed(1)+'" stroke="'+fillVar+'" stroke-width="1" opacity="0.3"/>';
+        var midx = cx + (segR*0.5)*Math.cos(am+0.3), midy = cy + (segR*0.5)*Math.sin(am+0.3);
+        svg += '<path d="M'+cx.toFixed(1)+' '+cy.toFixed(1)+' Q '+midx.toFixed(1)+' '+midy.toFixed(1)+' '+sx.toFixed(1)+' '+sy.toFixed(1)+'" fill="none" stroke="'+fillVar+'" stroke-width="2" opacity="0.8"/>';
+        var angDeg = (am*180/Math.PI)+90;
+        svg += '<rect x="-5" y="-14" width="10" height="28" rx="5" fill="'+fillVar+'" opacity="0.85" transform="translate('+sx.toFixed(1)+' '+sy.toFixed(1)+') rotate('+angDeg.toFixed(1)+')"/>';
+      }
+      svg += '<circle cx="'+cx+'" cy="'+cy+'" r="'+somaR+'" fill="'+fillVar+'" opacity="0.95"/>';
+    } else if(art.receptor === "ruffled"){
+      // irregular jagged body with dense short membrane ruffles, like an SEM T-cell
+      var jN = 20;
+      var jpts = [];
+      for(var j=0;j<jN;j++){
+        var ang = (j/jN)*Math.PI*2;
+        var rr = r + (rnd()*8-3);
+        jpts.push((cx+rr*Math.cos(ang)).toFixed(1)+","+(cy+rr*Math.sin(ang)).toFixed(1));
+      }
+      svg += '<polygon points="'+jpts.join(" ")+'" fill="url(#glow)" stroke="'+fillVar+'" stroke-width="1.5" opacity="0.95"/>';
+      var villiN = 42;
+      for(var v=0; v<villiN; v++){
+        var va = (v/villiN)*Math.PI*2 + rnd()*0.05;
+        var vr = r + (rnd()*6-2);
+        var vlen = 4 + rnd()*5;
+        var vx1 = cx+vr*Math.cos(va), vy1 = cy+vr*Math.sin(va);
+        var vx2 = cx+(vr+vlen)*Math.cos(va), vy2 = cy+(vr+vlen)*Math.sin(va);
+        svg += '<line x1="'+vx1.toFixed(1)+'" y1="'+vy1.toFixed(1)+'" x2="'+vx2.toFixed(1)+'" y2="'+vy2.toFixed(1)+'" stroke="'+fillVar+'" stroke-width="1.1" stroke-linecap="round" opacity="'+(0.4+rnd()*0.3).toFixed(2)+'"/>';
+      }
+      var spikeN = art.count;
+      for(var k=0;k<spikeN;k++){
+        var a3 = (k/spikeN)*Math.PI*2;
+        var x1 = cx + r*Math.cos(a3), y1 = cy + r*Math.sin(a3);
+        var x2 = cx + (r+16)*Math.cos(a3), y2 = cy + (r+16)*Math.sin(a3);
+        svg += '<line x1="'+x1.toFixed(1)+'" y1="'+y1.toFixed(1)+'" x2="'+x2.toFixed(1)+'" y2="'+y2.toFixed(1)+'" stroke="'+fillVar+'" stroke-width="3.4" stroke-linecap="round" opacity="0.85"/>';
+        svg += '<circle cx="'+x2.toFixed(1)+'" cy="'+y2.toFixed(1)+'" r="2.4" fill="'+fillVar+'" opacity="0.9"/>';
+      }
+      for(var gg2=0; gg2<art.granules; gg2++){
+        var ga2 = rnd()*Math.PI*2, gr2 = rnd()*(r-16);
+        svg += '<circle cx="'+(cx+gr2*Math.cos(ga2)).toFixed(1)+'" cy="'+(cy+gr2*Math.sin(ga2)).toFixed(1)+'" r="'+(1.6+rnd()*1.6).toFixed(1)+'" fill="'+fillVar+'" opacity="0.6"/>';
+      }
+    } else if(art.receptor === "ruffled-soft"){
+      // rounder body, a few soft villi, surrounded by a calming diffusing halo
+      svg += '<circle cx="'+cx+'" cy="'+cy+'" r="'+r+'" fill="url(#glow)" stroke="'+fillVar+'" stroke-width="1.5" opacity="0.95"/>';
+      var villiN2 = 16;
+      for(var v2=0; v2<villiN2; v2++){
+        var va2 = (v2/villiN2)*Math.PI*2 + rnd()*0.1;
+        var vlen2 = 3 + rnd()*3;
+        var vx1b = cx+r*Math.cos(va2), vy1b = cy+r*Math.sin(va2);
+        var vx2b = cx+(r+vlen2)*Math.cos(va2), vy2b = cy+(r+vlen2)*Math.sin(va2);
+        svg += '<line x1="'+vx1b.toFixed(1)+'" y1="'+vy1b.toFixed(1)+'" x2="'+vx2b.toFixed(1)+'" y2="'+vy2b.toFixed(1)+'" stroke="'+fillVar+'" stroke-width="1" stroke-linecap="round" opacity="0.4"/>';
+      }
+      var haloN = art.count;
+      for(var h=0; h<haloN; h++){
+        var hr = r + 14 + h*12;
+        svg += '<circle cx="'+cx+'" cy="'+cy+'" r="'+hr+'" fill="none" stroke="'+fillVar+'" stroke-width="1" opacity="'+(0.3 - h*0.08).toFixed(2)+'"/>';
+      }
+    }
+
+    svg += '</svg>';
+    return svg;
+  }
+
+  render();
+})();
+</script>
+
+</body>
+</html>
